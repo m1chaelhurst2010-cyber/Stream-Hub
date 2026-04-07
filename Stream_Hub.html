@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StreamHub Pro+</title>
+
+<style>
+body { margin:0; font-family:Segoe UI, sans-serif; background:#0f0f0f; color:white; }
+header { display:flex; justify-content:space-between; padding:15px 25px; background:#1a1a1a; }
+.sidebar { position:fixed; top:60px; left:0; width:200px; height:100%; background:#141414; padding:15px; }
+.sidebar button { display:block; width:100%; margin:10px 0; padding:10px; background:#222; color:white; border:none; border-radius:8px; cursor:pointer; }
+.container { margin-left:220px; padding:20px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:20px; }
+.card { background:#1a1a1a; border-radius:15px; overflow:hidden; cursor:pointer; transition:.3s; }
+.card:hover { transform:scale(1.05); }
+.card img { width:100%; }
+.card p { padding:10px; }
+.player, .modal { position:fixed; top:0; left:0; width:100%; height:100%; display:none; justify-content:center; align-items:center; background:rgba(0,0,0,.9); flex-direction:column; }
+iframe { width:80%; height:60%; border:none; }
+input { padding:8px; border-radius:10px; border:none; }
+.profile { display:flex; align-items:center; gap:10px; }
+.avatar { width:35px; height:35px; border-radius:50%; background:#555; display:flex; align-items:center; justify-content:center; }
+</style>
+</head>
+
+<body>
+
+<header>
+<div>
+<h2>StreamHub</h2>
+<input id="search" placeholder="Search..." onkeyup="searchVideos()">
+</div>
+<div class="profile">
+<div class="avatar" id="avatar"></div>
+<span id="userDisplay"></span>
+<button onclick="logout()">Logout</button>
+</div>
+</header>
+
+<div class="sidebar">
+<button onclick="filterCategory('all')">All</button>
+<button onclick="filterCategory('anime')">Anime</button>
+<button onclick="filterCategory('music')">Music</button>
+<button onclick="filterCategory('coding')">Coding</button>
+</div>
+
+<div class="container">
+<h3 id="xpDisplay">XP: 0 | Level: 1</h3>
+<h4>Continue Watching</h4>
+<div class="grid" id="continueGrid"></div>
+<h4>All Videos</h4>
+<div class="grid" id="videoGrid"></div>
+</div>
+
+<div class="player" id="player">
+<iframe id="videoFrame"></iframe>
+<button onclick="closePlayer()">Close</button>
+</div>
+
+<div class="modal" id="loginModal">
+<h2>Create Account</h2>
+<input id="username" placeholder="Enter name">
+<button onclick="login()">Enter</button>
+</div>
+
+<div class="modal" id="ageModal">
+<h2>Are you over 18?</h2>
+<button onclick="ageCheck(true)">Yes</button>
+<button onclick="ageCheck(false)">No</button>
+</div>
+
+<script>
+let currentUser = null;
+let xp = 0;
+let level = 1;
+let isAdult = false;
+let history = [];
+
+const videos = [
+{title:"Anime Fight",cat:"anime",adult:false,thumb:"https://img.youtube.com/vi/6JYIGclVQdw/hqdefault.jpg",url:"https://www.youtube.com/embed/6JYIGclVQdw"},
+{title:"Coding Guide",cat:"coding",adult:false,thumb:"https://img.youtube.com/vi/Z1Yd7upQsXY/hqdefault.jpg",url:"https://www.youtube.com/embed/Z1Yd7upQsXY"},
+{title:"Music Chill",cat:"music",adult:false,thumb:"https://img.youtube.com/vi/2OEL4P1Rz04/hqdefault.jpg",url:"https://www.youtube.com/embed/2OEL4P1Rz04"},
+{title:"Restricted Video",cat:"anime",adult:true,thumb:"https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg",url:"https://www.youtube.com/embed/dQw4w9WgXcQ"}
+];
+
+function login(){
+const name = document.getElementById("username").value;
+if(!name) return;
+localStorage.setItem("user", name);
+localStorage.setItem("xp", 0);
+localStorage.setItem("history", JSON.stringify([]));
+location.reload();
+}
+
+function logout(){ localStorage.clear(); location.reload(); }
+
+function loadUser(){
+currentUser = localStorage.getItem("user");
+xp = parseInt(localStorage.getItem("xp")) || 0;
+history = JSON.parse(localStorage.getItem("history")) || [];
+level = Math.floor(xp/100)+1;
+
+if(!currentUser){ document.getElementById("loginModal").style.display="flex"; }
+else{
+ document.getElementById("userDisplay").textContent = currentUser;
+ document.getElementById("avatar").textContent = currentUser[0].toUpperCase();
+ updateXP();
+ loadContinue();
+}
+}
+
+function updateXP(){
+level = Math.floor(xp/100)+1;
+document.getElementById("xpDisplay").textContent = `XP: ${xp} | Level: ${level}`;
+}
+
+function loadVideos(list){
+const grid = document.getElementById("videoGrid");
+grid.innerHTML="";
+list.forEach(v=>{
+ if(v.adult && !isAdult) return;
+ if(level < 2 && v.cat === 'coding') return; // unlock example
+ const card=document.createElement("div");
+ card.className="card";
+ card.innerHTML=`<img src="${v.thumb}"><p>${v.title}</p>`;
+ card.onclick=()=>openVideo(v);
+ grid.appendChild(card);
+});
+}
+
+function loadContinue(){
+const grid=document.getElementById("continueGrid");
+grid.innerHTML="";
+history.slice(-3).forEach(v=>{
+ const card=document.createElement("div");
+ card.className="card";
+ card.innerHTML=`<img src="${v.thumb}"><p>${v.title}</p>`;
+ card.onclick=()=>openVideo(v);
+ grid.appendChild(card);
+});
+}
+
+function openVideo(v){
+if(v.adult && !isAdult){ document.getElementById("ageModal").style.display="flex"; return; }
+xp+=10;
+localStorage.setItem("xp", xp);
+history.push(v);
+localStorage.setItem("history", JSON.stringify(history));
+updateXP();
+loadContinue();
+document.getElementById("player").style.display="flex";
+document.getElementById("videoFrame").src=v.url;
+}
+
+function closePlayer(){
+document.getElementById("player").style.display="none";
+document.getElementById("videoFrame").src="";
+}
+
+function searchVideos(){
+const q=document.getElementById("search").value.toLowerCase();
+loadVideos(videos.filter(v=>v.title.toLowerCase().includes(q)));
+}
+
+function filterCategory(cat){
+if(cat==='all') loadVideos(videos);
+else loadVideos(videos.filter(v=>v.cat===cat));
+}
+
+function ageCheck(ans){
+isAdult = ans;
+document.getElementById("ageModal").style.display="none";
+loadVideos(videos);
+}
+
+loadUser();
+loadVideos(videos);
+</script>
+
+</body>
+</html>
